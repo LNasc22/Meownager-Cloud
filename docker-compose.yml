@@ -1,0 +1,117 @@
+version: '3.8'
+
+services:
+  # Service Discovery
+  consul:
+    image: consul:1.15
+    container_name: meownager-consul
+    ports:
+      - "8500:8500"
+    command: "agent -server -bootstrap-expect 1 -ui -client 0.0.0.0"
+
+  # API Gateway
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_CLOUD_CONSUL_HOST=meownager-consul
+      - SPRING_CLOUD_CONSUL_PORT=8500
+    depends_on:
+      - consul
+
+  # Banco de Dados MySQL (para user-service e report-service)
+  mysql:
+    image: mysql:8.0.33
+    environment:
+      MYSQL_ROOT_PASSWORD: Biblioteca21.
+      MYSQL_DATABASE: gatosong
+    ports:
+    - "3306:3306"
+    volumes:
+    - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost"]
+      interval: 5s
+      retries: 10
+
+  # Banco de Dados MongoDB (para inventory-service)
+  mongodb:
+    image: mongo:latest
+    container_name: meownager-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+
+
+  #Microsserviços
+
+  #Inventory-service
+  inventory-service:
+    build: ./inventory-service
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - CONSUL_HOST=consul
+      - MONGO_HOST=mongodb
+    depends_on:
+      - consul
+      - mongodb
+
+  #Report-service
+  report-service:
+    build: ./report-service
+    ports:
+      - "3003:3003"
+    environment:
+      - SERVER_PORT=3003
+      - SPRING_CLOUD_CONSUL_HOST=meownager-consul
+      - SPRING_CLOUD_CONSUL_PORT=8500
+    depends_on:
+      mysql:
+        condition: service_healthy
+      consul:
+        condition: service_started
+
+  # Donations FastAPI
+  donation-service:
+    build: ./donation-service
+    ports:
+      - "8000:8000"
+    environment:
+      - CONSUL_HTTP_ADDR=http://meownager-consul:8500
+      - PORT=8000
+      - SERVICE_ADDRESS=donation-service
+    depends_on:
+      - consul
+
+  # User-service
+  user-service:
+    build: ./user-service
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_CLOUD_CONSUL_HOST=meownager-consul
+      - SPRING_CLOUD_CONSUL_PORT=8500
+      - SERVER_PORT=8081
+      - SMTP_HOST=mailpit
+      - SMTP_PORT=1025
+    depends_on:
+      mysql:
+        condition: service_healthy
+      consul:
+        condition: service_started
+
+  mailpit:
+    image: axllent/mailpit:v1.16
+    container_name: mailpit
+    ports:
+      - "8025:8025"   # UI
+      - "1025:1025"   # SMTP
+
+volumes:
+  mysql-data:
+  mongodb-data:
+

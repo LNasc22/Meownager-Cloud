@@ -1,0 +1,42 @@
+spring:
+  main:
+    web-application-type: reactive
+  application:
+    name: api-gateway
+  server:
+    port: 8080
+
+  cloud:
+    consul:
+      host: meownager-consul
+      port: 8500
+      discovery:
+        enabled: true
+        register: true
+
+    gateway:
+      routes:
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/user-service/**
+          filters:
+            - RewritePath=/user-service(?<segment>.*), /user${segment}
+        - id: donation-service
+          uri: lb://donations
+          predicates:
+            - Path=/donations/**
+          filters:
+            - RewritePath=/donations(?<segment>.*), ${segment}
+        - id: inventory-service
+          uri: lb://inventory-service
+          predicates:
+            - Path=/inventory-service/**
+          filters:
+            - RewritePath=/inventory-service(?<segment>.*), /inventory-service${segment}
+        - id: report-service
+          uri: lb://report-service
+          predicates:
+            - Path=/report-service/**
+          filters:
+            - RewritePath=/report-service(?<segment>.*), /reports${segment}

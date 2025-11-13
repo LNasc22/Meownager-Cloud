@@ -1,0 +1,18 @@
+package br.com.pucpr.meownager.report.config;
+
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Info;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class SwaggerConfig {
+    @Bean
+    public OpenAPI customOpenAPI() {
+        return new OpenAPI()
+                .info(new Info()
+                        .title("MeowNager Report Service API")
+                        .version("1.0")
+                        .description("API for managing donation reports in MeowNager."));
+    }
+}
